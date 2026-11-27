@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主题切换器 · Quota Tray 面板预览</title>
+<style>
+  :root {
+    color-scheme: light;
+    --desk: #e9e6e0;
+    --paper: #fbfaf9;
+    --ink-1: #000000e6;
+    --ink-2: #00000099;
+    --hair: #00000021;
+    --hair-soft: #00000012;
+    --seg-track: #f1f0ec;
+    --seg-on: #ffffff;
+    --seg-ring: #7d61a6;
+    --shadow: #0000001f;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+    --desk: #0e0e0d;
+    --paper: #181817;
+    --ink-1: #ffffffd6;
+    --ink-2: #ffffff8f;
+    --hair: #ffffff1f;
+    --hair-soft: #ffffff12;
+    --seg-track: #262624;
+    --seg-on: #3a3a37;
+    --seg-ring: #9d88bc;
+    --shadow: #00000059;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; }
+
+  body {
+    min-height: 100vh;
+    padding: 32px 16px;
+    background: var(--desk);
+    color: var(--ink-1);
+    font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button {
+    font-family: inherit;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--ink-1);
+    outline-offset: 1px;
+  }
+
+  .preview-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .08em;
+    color: var(--ink-2);
+  }
+
+  .preview-theme {
+    padding: 2px 0;
+    border: 0;
+    border-bottom: 1px solid transparent;
+    background: transparent;
+    color: inherit;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .08em;
+    cursor: pointer;
+  }
+
+  .preview-theme[aria-pressed="true"] {
+    color: var(--ink-1);
+    border-bottom-color: var(--ink-1);
+  }
+
+  .preview-sep { color: var(--ink-2); }
+
+  .panel {
+    width: min(368px, calc(100vw - 32px));
+    overflow: hidden;
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    background: var(--paper);
+    box-shadow: 0 8px 18px var(--shadow);
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 16px 12px;
+  }
+
+  .brand {
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: .01em;
+  }
+
+  .sync {
+    margin-left: auto;
+    color: var(--ink-2);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink-2);
+    cursor: pointer;
+    transition: background-color .12s ease, color .12s ease;
+  }
+
+  .close:hover {
+    background: var(--hair-soft);
+    color: var(--ink-1);
+  }
+
+  .close svg { display: block; }
+
+  .group {
+    padding: 12px 16px;
+    border-top: 1px solid var(--hair);
+  }
+
+  .micro-label {
+    margin-bottom: 4px;
+    color: var(--ink-2);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: .08em;
+    line-height: 1.2;
+  }
+
+  .readout-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 40px;
+  }
+
+  .readout {
+    min-width: 0;
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .segment {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 6px;
+    background: var(--seg-track);
+  }
+
+  .segment button {
+    width: 64px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    transition: background-color .12s ease, color .12s ease, box-shadow .12s ease;
+  }
+
+  .segment button:hover:not([aria-checked="true"]) {
+    background: var(--hair-soft);
+    color: var(--ink-1);
+  }
+
+  .segment button[aria-checked="true"] {
+    background: var(--seg-on);
+    color: var(--ink-1);
+    box-shadow: inset 0 0 0 1px var(--seg-ring);
+  }
+
+  .action-row {
+    padding: 14px 16px;
+    border-top: 1px solid var(--hair);
+  }
+
+  .action {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--hair);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-1);
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color .12s ease;
+  }
+
+  .action:hover { background: var(--hair-soft); }
+
+  .registry {
+    padding: 12px 16px 14px;
+    border-top: 1px solid var(--hair);
+  }
+
+  .data-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 20px;
+  }
+
+  .data-key {
+    color: var(--ink-2);
+    font-family: Consolas, "Cascadia Mono", "SFMono-Regular", monospace;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .data-value {
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .footnote {
+    max-width: 368px;
+    color: var(--ink-2);
+    font-size: 10.5px;
+    line-height: 1.4;
+    text-align: center;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="preview-bar" role="group" aria-label="预览主题">
+    <button type="button" class="preview-theme" data-theme-choice="light" aria-pressed="true">LIGHT</button>
+    <span class="preview-sep" aria-hidden="true">/</span>
+    <button type="button" class="preview-theme" data-theme-choice="dark" aria-pressed="false">DARK</button>
+  </div>
+
+  <section class="panel" aria-label="主题切换器">
+    <header class="panel-header">
+      <span class="brand">主题切换器</span>
+      <span class="sync" data-sync>同步 00:00:00</span>
+      <button type="button" class="close" aria-label="关闭到托盘" title="关闭到托盘">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </button>
+    </header>
+
+    <section class="group" aria-labelledby="system-label">
+      <div class="micro-label" id="system-label">WINDOWS 模式</div>
+      <div class="readout-row">
+        <div class="readout" data-readout="system">深色</div>
+        <div class="segment" role="radiogroup" aria-label="Windows 模式">
+          <button type="button" role="radio" aria-checked="false" data-group="system" data-light="1">浅色</button>
+          <button type="button" role="radio" aria-checked="true" data-group="system" data-light="0">深色</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="group" aria-labelledby="apps-label">
+      <div class="micro-label" id="apps-label">应用模式</div>
+      <div class="readout-row">
+        <div class="readout" data-readout="apps">浅色</div>
+        <div class="segment" role="radiogroup" aria-label="应用模式">
+          <button type="button" role="radio" aria-checked="true" data-group="apps" data-light="1">浅色</button>
+          <button type="button" role="radio" aria-checked="false" data-group="apps" data-light="0">深色</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="action-row">
+      <button type="button" class="action" data-toggle-all>反转全部主题</button>
+    </div>
+
+    <section class="registry" aria-labelledby="reg-label">
+      <div class="micro-label" id="reg-label">PERSONALIZE</div>
+      <div class="data-row">
+        <span class="data-key">SystemUsesLightTheme</span>
+        <span class="data-value" data-reg="SystemUsesLightTheme">0</span>
+      </div>
+      <div class="data-row">
+        <span class="data-key">AppsUseLightTheme</span>
+        <span class="data-value" data-reg="AppsUseLightTheme">1</span>
+      </div>
+    </section>
+  </section>
+
+  <div class="footnote">HTML 预览 · 目标 368px · 原生版用 DWM 圆角（约 8px）与同一 token 表</div>
+  <div class="sr-only" role="status" aria-live="polite" data-status></div>
+
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const state = { systemLight: false, appsLight: true };
+      const themeButtons = [...document.querySelectorAll('[data-theme-choice]')];
+      const modeButtons = [...document.querySelectorAll('[data-group][data-light]')];
+      const syncEl = document.querySelector('[data-sync]');
+      const actionEl = document.querySelector('[data-toggle-all]');
+      const statusEl = document.querySelector('[data-status]');
+      const readouts = {
+        system: document.querySelector('[data-readout="system"]'),
+        apps: document.querySelector('[data-readout="apps"]'),
+      };
+      const registry = {
+        SystemUsesLightTheme: document.querySelector('[data-reg="SystemUsesLightTheme"]'),
+        AppsUseLightTheme: document.querySelector('[data-reg="AppsUseLightTheme"]'),
+      };
+
+      const pad = (n) => String(n).padStart(2, '0');
+
+      function timeLabel() {
+        const d = new Date();
+        return `同步 ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function setTheme(theme) {
+        root.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+        themeButtons.forEach((button) => {
+          button.setAttribute('aria-pressed', String(button.dataset.themeChoice === root.dataset.theme));
+        });
+      }
+
+      function render(announce = true) {
+        readouts.system.textContent = state.systemLight ? '浅色' : '深色';
+        readouts.apps.textContent = state.appsLight ? '浅色' : '深色';
+
+        modeButtons.forEach((button) => {
+          const isSystem = button.dataset.group === 'system';
+          const wantsLight = button.dataset.light === '1';
+          const isLight = isSystem ? state.systemLight : state.appsLight;
+          button.setAttribute('aria-checked', String(isLight === wantsLight));
+        });
+
+        registry.SystemUsesLightTheme.textContent = state.systemLight ? '1' : '0';
+        registry.AppsUseLightTheme.textContent = state.appsLight ? '1' : '0';
+
+        const same = state.systemLight === state.appsLight;
+        actionEl.textContent = same
+          ? (state.systemLight ? '切换到深色模式' : '切换到浅色模式')
+          : '反转全部主题';
+
+        syncEl.textContent = timeLabel();
+
+        if (announce) {
+          statusEl.textContent = `Windows 模式：${state.systemLight ? '浅色' : '深色'}；应用模式：${state.appsLight ? '浅色' : '深色'}`;
+        }
+      }
+
+      themeButtons.forEach((button) => {
+        button.addEventListener('click', () => setTheme(button.dataset.themeChoice));
+      });
+
+      modeButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          const isLight = button.dataset.light === '1';
+          if (button.dataset.group === 'system') {
+            state.systemLight = isLight;
+          } else {
+            state.appsLight = isLight;
+          }
+          render();
+        });
+      });
+
+      actionEl.addEventListener('click', () => {
+        state.systemLight = !state.systemLight;
+        state.appsLight = !state.appsLight;
+        render();
+      });
+
+      document.querySelectorAll('.segment').forEach((group) => {
+        group.addEventListener('keydown', (event) => {
+          if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+            return;
+          }
+          event.preventDefault();
+          const buttons = [...group.querySelectorAll('[role="radio"]')];
+          const current = buttons.findIndex((button) => button.getAttribute('aria-checked') === 'true');
+          const delta = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+          const next = buttons[(current + delta + buttons.length) % buttons.length];
+          next.focus();
+          next.click();
+        });
+      });
+
+      setTheme(root.dataset.theme);
+      render(false);
+    })();
+  </script>
+</body>
+</html>
