@@ -25,6 +25,8 @@ internal static class Program
     private static int RunGui(bool startMinimized)
     {
         ApplicationConfiguration.Initialize();
+        // 官方深色模式不随运行中的系统主题变化，客户端区固定原生浅色，标题栏由 DWM 跟随
+        Application.SetColorMode(SystemColorMode.Classic);
 
         using var mutex = new Mutex(initiallyOwned: false, MutexName);
         bool acquired;
