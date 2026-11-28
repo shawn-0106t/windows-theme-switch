@@ -34,6 +34,10 @@ public static class Rp
     private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, string lParam, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll", SetLastError = false, CharSet = CharSet.Unicode)]
     public static extern IntPtr FindWindowW(string cls, string title);
+    [DllImport("user32.dll")]
+    private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+
+    public static bool EnableDpiAwareness() { return SetProcessDpiAwarenessContext(new IntPtr(-4)); }
 
     public struct RECT { public int Left, Top, Right, Bottom; }
 
@@ -78,9 +82,14 @@ public static class Rp
 }
 '@
 
-function Get-TrayPoint([string]$className, [double]$ratio) {
+[void][Native.Rp]::EnableDpiAwareness()
+
+function Get-TrayPoint([string]$className, [double]$ratio, [switch]$Optional) {
     $h = [Native.Rp]::FindWindowW($className, $null)
-    if ($h -eq [IntPtr]::Zero) { Write-Error "$className not found" }
+    if ($h -eq [IntPtr]::Zero) {
+        if ($Optional) { return $null }
+        Write-Error "$className not found"
+    }
     $r = [Native.Rp]::GetRect($h)
     return @{ X = [int]($r.Left + ($r.Right - $r.Left) * $ratio); Y = [int](($r.Top + $r.Bottom) / 2) }
 }
@@ -103,7 +112,11 @@ function Get-Brightness([int]$x, [int]$y) {
 }
 
 $pPts = @(0.15, 0.35, 0.65) | ForEach-Object { Get-TrayPoint 'Shell_TrayWnd' $_ }
-$sPts = @(0.15, 0.35, 0.65) | ForEach-Object { Get-TrayPoint 'Shell_SecondaryTrayWnd' $_ }
+$sPts = @(
+    @(0.15, 0.35, 0.65) | ForEach-Object { Get-TrayPoint 'Shell_SecondaryTrayWnd' $_ -Optional } |
+        Where-Object { $_ -ne $null }
+)
+if ($sPts.Count -eq 0) { Write-Host 'Shell_SecondaryTrayWnd not found; primary-only sampling' }
 
 function Judge([int]$v) { if ($v -lt 128) { 'DARK' } else { 'LIGHT' } }
 function Median([int[]]$a) { ($a | Sort-Object)[[int](($a.Count - 1) / 2)] }
@@ -111,14 +124,14 @@ function Median([int[]]$a) { ($a | Sort-Object)[[int](($a.Count - 1) / 2)] }
 function Sample([string]$Label) {
     $pv = @(); foreach ($pt in $pPts) { $pv += (Get-Brightness $pt.X $pt.Y) }
     $sv = @(); foreach ($pt in $sPts) { $sv += (Get-Brightness $pt.X $pt.Y) }
-    $pM = Median $pv; $sM = Median $sv
+    $pM = Median $pv; $sM = if ($sv.Count -gt 0) { Median $sv } else { $pM }
     Write-Host ("{0,-44} P=[{1}] med={2,3}({3}) | S=[{4}] med={5,3}({6})" -f `
         $Label, ($pv -join ','), $pM, (Judge $pM), ($sv -join ','), $sM, (Judge $sM))
     return @{ P = (Judge $pM); S = (Judge $sM) }
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $repoRoot "src\ThemeSwitcher\bin\Debug\net8.0-windows\ThemeSwitcher.exe"
+$exe = Join-Path $repoRoot "src\ThemeSwitcher\bin\Debug\net10.0-windows\ThemeSwitcher.exe"
 $personalize = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 function Get-SystemFlag { [int](Get-ItemPropertyValue -Path $personalize -Name SystemUsesLightTheme) }
 
@@ -137,6 +150,7 @@ try {
     $toggleButton = [Native.Rp]::EnumChildren($mainHwnd) |
         Where-Object { $_.Class -like 'WindowsForms10.BUTTON*' } |
         Sort-Object W -Descending | Select-Object -First 1
+    if (-not $toggleButton) { Write-Error 'toggle button not found' }
 
     Write-Host ''
     Write-Host '=== Step 1: GUI first click (expected: taskbar lag/frozen) ==='
