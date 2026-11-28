@@ -17,7 +17,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $repoRoot "src\ThemeSwitcher\bin\$Configuration\net8.0-windows\ThemeSwitcher.exe"
+$exe = Join-Path $repoRoot "src\ThemeSwitcher\bin\$Configuration\net10.0-windows\ThemeSwitcher.exe"
 if (-not (Test-Path $exe)) {
     Write-Error "ThemeSwitcher.exe not found. Run 'dotnet build -c $Configuration' first."
 }

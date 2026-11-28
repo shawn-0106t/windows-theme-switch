@@ -20,7 +20,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # 与 ci.yml 相同的三门禁：tag 上的代码必须过同样的关
       - name: Restore
@@ -35,7 +35,7 @@ jobs:
       - name: Test
         run: dotnet test -c Release --no-build
 
-      # tag 版本必须与 csproj Version 一致（如 v1.1.0 ↔ 1.1.0），防止发错版本
+      # tag 版本必须与 csproj Version 一致（如 v1.2.0 ↔ 1.2.0），防止发错版本
       - name: Verify tag matches version
         shell: pwsh
         run: |
@@ -52,7 +52,7 @@ jobs:
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: src/ThemeSwitcher/bin/Release/net8.0-windows/win-x64/publish/ThemeSwitcher.exe
+          subject-path: src/ThemeSwitcher/bin/Release/net10.0-windows/win-x64/publish/ThemeSwitcher.exe
 
       # 草稿 release：自动生成的 notes 供人工润色，确认后再发布
       - name: Create draft release
@@ -60,4 +60,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create $env:GITHUB_REF_NAME --title $env:GITHUB_REF_NAME --generate-notes --draft "src/ThemeSwitcher/bin/Release/net8.0-windows/win-x64/publish/ThemeSwitcher.exe"
+          gh release create $env:GITHUB_REF_NAME --title $env:GITHUB_REF_NAME --generate-notes --draft "src/ThemeSwitcher/bin/Release/net10.0-windows/win-x64/publish/ThemeSwitcher.exe"
