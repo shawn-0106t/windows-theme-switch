@@ -100,7 +100,7 @@ function Test-Brightness([int]$value, [string]$expected) {
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $repoRoot "src\ThemeSwitcher\bin\Debug\net8.0-windows\ThemeSwitcher.exe"
+$exe = Join-Path $repoRoot "src\ThemeSwitcher\bin\Debug\net10.0-windows\ThemeSwitcher.exe"
 
 $personalize = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 $originalSystem = [int](Get-ItemPropertyValue -Path $personalize -Name SystemUsesLightTheme)

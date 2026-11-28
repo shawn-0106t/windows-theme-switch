@@ -1,38 +1,35 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace ThemeSwitcher;
 
 /// <summary>
-/// 主窗口：一键全切大按钮 + Windows/应用模式独立开关（FR-1/2/3），
-/// 关闭到托盘常驻（FR-4），界面与标题栏明暗跟随系统模式（FR-9）。
+/// 主窗口：系统原生控件布局——一键全切按钮 + Windows/应用模式独立单选（FR-1/2/3），
+/// 关闭到托盘常驻（FR-4），标题栏明暗跟随系统模式（FR-9）。
 /// </summary>
 internal sealed class MainForm : Form
 {
-    private static readonly Color AccentColor = Color.FromArgb(0, 120, 212);
-    private static readonly Color DarkSurface = Color.FromArgb(32, 32, 32);
-    private static readonly Color DarkButtonFace = Color.FromArgb(58, 58, 58);
-    private static readonly Color DarkText = Color.FromArgb(241, 241, 241);
-    private static readonly Color HintText = Color.FromArgb(130, 130, 130);
-
     private const string ImmersiveColorSet = "ImmersiveColorSet";
     private const int WmSettingChange = 0x001A;
+    private const string DefaultHint = "关闭窗口会隐藏到系统托盘；左键托盘图标可重新打开，右键菜单可退出。";
 
     private readonly ThemeHelper _theme = new();
     private readonly TrayController _tray;
     private readonly Label _lblStatus = new();
     private readonly Button _btnToggleAll = new();
-    private readonly Label _lblSystem = new();
-    private readonly Button _btnSystemLight = new();
-    private readonly Button _btnSystemDark = new();
-    private readonly Label _lblApps = new();
-    private readonly Button _btnAppsLight = new();
-    private readonly Button _btnAppsDark = new();
+    private readonly RadioButton _radSystemLight = new();
+    private readonly RadioButton _radSystemDark = new();
+    private readonly RadioButton _radAppsLight = new();
+    private readonly RadioButton _radAppsDark = new();
     private readonly Label _lblHint = new();
     private bool _startMinimized;
-    private bool _uiDark;
     private bool _exitRequested;
     private bool _hintShown;
+    private bool _syncing;
+    private bool _pendingSystem;
+    private bool _pendingApps;
+    private int _systemGeneration;
+    private int _appsGeneration;
+    private string? _errorText;
 
     public MainForm(bool startMinimized)
     {
@@ -73,7 +70,7 @@ internal sealed class MainForm : Form
         AutoScaleMode = AutoScaleMode.Font;
         AutoScaleDimensions = new SizeF(7F, 17F);
         Text = "主题切换器";
-        ClientSize = new Size(336, 244);
+        ClientSize = new Size(336, 300);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;
@@ -84,56 +81,88 @@ internal sealed class MainForm : Form
         _lblStatus.TextAlign = ContentAlignment.MiddleLeft;
         _lblStatus.Font = new Font("Microsoft YaHei UI", 10F, FontStyle.Bold);
 
-        _btnToggleAll.SetBounds(16, 44, 304, 48);
-        _btnToggleAll.FlatStyle = FlatStyle.Flat;
-        _btnToggleAll.FlatAppearance.BorderSize = 0;
-        _btnToggleAll.Cursor = Cursors.Hand;
-        _btnToggleAll.Font = new Font("Microsoft YaHei UI", 11F, FontStyle.Bold);
+        _btnToggleAll.SetBounds(16, 44, 304, 44);
+        _btnToggleAll.TabIndex = 0;
         _btnToggleAll.Click += (_, _) => ToggleAllThemes();
 
-        _lblSystem.Text = "Windows 模式";
-        _lblSystem.SetBounds(16, 106, 120, 30);
-        _lblSystem.TextAlign = ContentAlignment.MiddleLeft;
-        _btnSystemLight.SetBounds(140, 106, 88, 30);
-        _btnSystemLight.Text = "浅色";
-        _btnSystemDark.SetBounds(232, 106, 88, 30);
-        _btnSystemDark.Text = "深色";
-
-        _lblApps.Text = "应用模式";
-        _lblApps.SetBounds(16, 146, 120, 30);
-        _lblApps.TextAlign = ContentAlignment.MiddleLeft;
-        _btnAppsLight.SetBounds(140, 146, 88, 30);
-        _btnAppsLight.Text = "浅色";
-        _btnAppsDark.SetBounds(232, 146, 88, 30);
-        _btnAppsDark.Text = "深色";
-
-        foreach (Button button in new[] { _btnSystemLight, _btnSystemDark, _btnAppsLight, _btnAppsDark })
+        var grpSystem = new GroupBox
         {
-            button.FlatStyle = FlatStyle.Flat;
-            button.FlatAppearance.BorderSize = 0;
-            button.Cursor = Cursors.Hand;
-        }
+            Text = "Windows 模式",
+        };
+        grpSystem.SetBounds(16, 100, 304, 66);
+        grpSystem.TabIndex = 1;
 
-        _btnSystemLight.Click += (_, _) => ApplyChange(systemLight: true, appsLight: null);
-        _btnSystemDark.Click += (_, _) => ApplyChange(systemLight: false, appsLight: null);
-        _btnAppsLight.Click += (_, _) => ApplyChange(systemLight: null, appsLight: true);
-        _btnAppsDark.Click += (_, _) => ApplyChange(systemLight: null, appsLight: false);
+        _radSystemLight.Text = "浅色";
+        _radSystemLight.Location = new Point(16, 28);
+        _radSystemLight.AutoSize = true;
+        _radSystemLight.TabIndex = 0;
+        _radSystemLight.CheckedChanged += (_, _) =>
+        {
+            if (!_syncing && _radSystemLight.Checked)
+            {
+                ApplyChange(systemLight: true, appsLight: null);
+            }
+        };
 
-        _lblHint.SetBounds(16, 188, 304, 36);
-        _lblHint.ForeColor = HintText;
-        _lblHint.Text = "提示：点击窗口关闭按钮会最小化到系统托盘；在托盘图标上右键可选择退出。";
+        _radSystemDark.Text = "深色";
+        _radSystemDark.Location = new Point(140, 28);
+        _radSystemDark.AutoSize = true;
+        _radSystemDark.TabIndex = 1;
+        _radSystemDark.CheckedChanged += (_, _) =>
+        {
+            if (!_syncing && _radSystemDark.Checked)
+            {
+                ApplyChange(systemLight: false, appsLight: null);
+            }
+        };
+
+        grpSystem.Controls.AddRange([_radSystemLight, _radSystemDark]);
+
+        var grpApps = new GroupBox
+        {
+            Text = "应用模式",
+        };
+        grpApps.SetBounds(16, 174, 304, 66);
+        grpApps.TabIndex = 2;
+
+        _radAppsLight.Text = "浅色";
+        _radAppsLight.Location = new Point(16, 28);
+        _radAppsLight.AutoSize = true;
+        _radAppsLight.TabIndex = 0;
+        _radAppsLight.CheckedChanged += (_, _) =>
+        {
+            if (!_syncing && _radAppsLight.Checked)
+            {
+                ApplyChange(systemLight: null, appsLight: true);
+            }
+        };
+
+        _radAppsDark.Text = "深色";
+        _radAppsDark.Location = new Point(140, 28);
+        _radAppsDark.AutoSize = true;
+        _radAppsDark.TabIndex = 1;
+        _radAppsDark.CheckedChanged += (_, _) =>
+        {
+            if (!_syncing && _radAppsDark.Checked)
+            {
+                ApplyChange(systemLight: null, appsLight: false);
+            }
+        };
+
+        grpApps.Controls.AddRange([_radAppsLight, _radAppsDark]);
+
+        _lblHint.SetBounds(16, 248, 304, 36);
+        _lblHint.ForeColor = SystemColors.GrayText;
+        _lblHint.Text = DefaultHint;
+        _lblHint.AutoEllipsis = true;
         _lblHint.Visible = false;
 
         Controls.AddRange(
         [
             _lblStatus,
             _btnToggleAll,
-            _lblSystem,
-            _btnSystemLight,
-            _btnSystemDark,
-            _lblApps,
-            _btnAppsLight,
-            _btnAppsDark,
+            grpSystem,
+            grpApps,
             _lblHint,
         ]);
 
@@ -159,13 +188,80 @@ internal sealed class MainForm : Form
     private void ToggleAllThemes()
     {
         ShowHintOnce();
-        _ = Task.Run(() => _theme.ToggleAll());
+        StartThemeChange(systemLight: null, appsLight: null, toggleAll: true);
     }
 
     private void ApplyChange(bool? systemLight, bool? appsLight)
     {
         ShowHintOnce();
-        _ = Task.Run(() => _theme.SetTheme(systemLight, appsLight));
+        StartThemeChange(systemLight, appsLight, toggleAll: false);
+    }
+
+    /// <summary>
+    /// 后台执行主题写入；完成后强制从注册表刷新（不依赖广播是否回到自己），
+    /// 失败时回滚到真实状态并在提示区显示错误。pending 标记防止另一组在途写入期间被旧值覆盖。
+    /// </summary>
+    private void StartThemeChange(bool? systemLight, bool? appsLight, bool toggleAll)
+    {
+        bool changeSystem = toggleAll || systemLight is not null;
+        bool changeApps = toggleAll || appsLight is not null;
+        int systemGeneration = changeSystem ? ++_systemGeneration : _systemGeneration;
+        int appsGeneration = changeApps ? ++_appsGeneration : _appsGeneration;
+        if (changeSystem)
+        {
+            _pendingSystem = true;
+        }
+
+        if (changeApps)
+        {
+            _pendingApps = true;
+        }
+
+        _ = Task.Run(() =>
+        {
+            Exception? error = null;
+            try
+            {
+                if (toggleAll)
+                {
+                    _theme.ToggleAll();
+                }
+                else
+                {
+                    _theme.SetTheme(systemLight, appsLight);
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+
+            try
+            {
+                BeginInvoke(() =>
+                {
+                    if (changeSystem && systemGeneration == _systemGeneration)
+                    {
+                        _pendingSystem = false;
+                    }
+
+                    if (changeApps && appsGeneration == _appsGeneration)
+                    {
+                        _pendingApps = false;
+                    }
+
+                    _errorText = error is null ? null : $"切换失败：{error.Message}";
+                    RefreshAll();
+                });
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            catch (InvalidOperationException)
+            {
+                // 句柄已释放：应用正在退出
+            }
+        });
     }
 
     /// <summary>
@@ -206,7 +302,6 @@ internal sealed class MainForm : Form
         ThemeState state = _theme.ReadState();
         bool dark = !state.SystemUsesLightTheme;
 
-        ApplyUiTheme(dark);
         ThemeHelper.ApplyTitleBarTheme(this, dark);
         _tray.UpdateIcon(dark);
 
@@ -217,40 +312,48 @@ internal sealed class MainForm : Form
             ? (state.SystemUsesLightTheme ? "切换到深色模式" : "切换到浅色模式")
             : "反转全部主题";
 
-        MarkSelected(_btnSystemLight, state.SystemUsesLightTheme);
-        MarkSelected(_btnSystemDark, !state.SystemUsesLightTheme);
-        MarkSelected(_btnAppsLight, state.AppsUseLightTheme);
-        MarkSelected(_btnAppsDark, !state.AppsUseLightTheme);
+        _syncing = true;
+        try
+        {
+            if (!_pendingSystem)
+            {
+                _radSystemLight.Checked = state.SystemUsesLightTheme;
+                _radSystemDark.Checked = !state.SystemUsesLightTheme;
+            }
+
+            if (!_pendingApps)
+            {
+                _radAppsLight.Checked = state.AppsUseLightTheme;
+                _radAppsDark.Checked = !state.AppsUseLightTheme;
+            }
+        }
+        finally
+        {
+            _syncing = false;
+        }
+
+        UpdateHint();
+    }
+
+    private void UpdateHint()
+    {
+        if (_errorText is not null)
+        {
+            _lblHint.Text = _errorText;
+            _lblHint.ForeColor = Color.Firebrick;
+            _lblHint.Visible = true;
+            return;
+        }
+
+        if (_hintShown)
+        {
+            _lblHint.Text = DefaultHint;
+            _lblHint.ForeColor = SystemColors.GrayText;
+            _lblHint.Visible = true;
+        }
     }
 
     private static string ModeName(bool light) => light ? "浅色" : "深色";
-
-    private void ApplyUiTheme(bool dark)
-    {
-        _uiDark = dark;
-        BackColor = dark ? DarkSurface : SystemColors.Control;
-        ForeColor = dark ? DarkText : SystemColors.ControlText;
-        _lblStatus.ForeColor = ForeColor;
-        _lblSystem.ForeColor = ForeColor;
-        _lblApps.ForeColor = ForeColor;
-        _lblHint.ForeColor = HintText;
-        _btnToggleAll.BackColor = AccentColor;
-        _btnToggleAll.ForeColor = Color.White;
-    }
-
-    private void MarkSelected(Button button, bool selected)
-    {
-        if (selected)
-        {
-            button.BackColor = AccentColor;
-            button.ForeColor = Color.White;
-        }
-        else
-        {
-            button.BackColor = _uiDark ? DarkButtonFace : SystemColors.Control;
-            button.ForeColor = _uiDark ? DarkText : SystemColors.ControlText;
-        }
-    }
 
     // ---- 托盘与退出（FR-4）----
 

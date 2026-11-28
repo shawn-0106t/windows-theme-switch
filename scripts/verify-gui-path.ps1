@@ -32,6 +32,7 @@ public static class Gui
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] private static extern IntPtr GetParent(IntPtr h);
     [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint msg, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll", SetLastError = false, CharSet = CharSet.Unicode)]
     private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, IntPtr wParam, string lParam, uint flags, uint timeout, out IntPtr result);
@@ -40,23 +41,39 @@ public static class Gui
     public static extern IntPtr FindWindowW(string cls, string title);
     [DllImport("user32.dll")]
     public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")]
+    private static extern bool SetProcessDpiAwarenessContext(IntPtr value);
+
+    public static bool EnableDpiAwareness() { return SetProcessDpiAwarenessContext(new IntPtr(-4)); }
 
     public struct RECT { public int Left, Top, Right, Bottom; }
+
+    public static string TextOf(IntPtr h)
+    {
+        var t = new StringBuilder(256);
+        _ = GetWindowText(h, t, 256);
+        return t.ToString();
+    }
 
     public static IntPtr FindWindowByTitle(string title)
     {
         IntPtr found = IntPtr.Zero;
         EnumWindows((h, _) =>
         {
-            var t = new StringBuilder(256);
-            _ = GetWindowText(h, t, 256);
-            if (t.ToString() == title) { found = h; return false; }
+            if (TextOf(h) == title) { found = h; return false; }
             return true;
         }, IntPtr.Zero);
         return found;
     }
 
-    public sealed class ChildWin { public IntPtr Hwnd; public string Class = ""; public int W, H; }
+    public sealed class ChildWin
+    {
+        public IntPtr Hwnd;
+        public string Class = "";
+        public string Text = "";
+        public string ParentText = "";
+        public int W, H;
+    }
 
     public static List<ChildWin> EnumChildren(IntPtr parent)
     {
@@ -66,7 +83,16 @@ public static class Gui
             var c = new StringBuilder(256);
             _ = GetClassName(h, c, 256);
             GetWindowRect(h, out RECT r);
-            list.Add(new ChildWin { Hwnd = h, Class = c.ToString(), W = r.Right - r.Left, H = r.Bottom - r.Top });
+            IntPtr p = GetParent(h);
+            list.Add(new ChildWin
+            {
+                Hwnd = h,
+                Class = c.ToString(),
+                Text = TextOf(h),
+                ParentText = p != IntPtr.Zero ? TextOf(p) : "",
+                W = r.Right - r.Left,
+                H = r.Bottom - r.Top,
+            });
             return true;
         }, IntPtr.Zero);
         return list;
@@ -89,9 +115,14 @@ public static class Gui
 }
 '@
 
-function Get-TrayPoint([string]$className, [double]$ratio) {
+[void][Native.Gui]::EnableDpiAwareness()
+
+function Get-TrayPoint([string]$className, [double]$ratio, [switch]$Optional) {
     $h = [Native.Gui]::FindWindowW($className, $null)
-    if ($h -eq [IntPtr]::Zero) { Write-Error "$className not found" }
+    if ($h -eq [IntPtr]::Zero) {
+        if ($Optional) { return $null }
+        Write-Error "$className not found"
+    }
     $r = New-Object Native.Gui+RECT
     [void][Native.Gui]::GetRect($h, [ref]$r)
     return @{ X = [int]($r.Left + ($r.Right - $r.Left) * $ratio); Y = [int](($r.Top + $r.Bottom) / 2) }
@@ -115,7 +146,11 @@ function Get-Brightness([int]$x, [int]$y) {
 }
 
 $pPts = @(0.15, 0.35, 0.65) | ForEach-Object { Get-TrayPoint 'Shell_TrayWnd' $_ }
-$sPts = @(0.15, 0.35, 0.65) | ForEach-Object { Get-TrayPoint 'Shell_SecondaryTrayWnd' $_ }
+$sPts = @(
+    @(0.15, 0.35, 0.65) | ForEach-Object { Get-TrayPoint 'Shell_SecondaryTrayWnd' $_ -Optional } |
+        Where-Object { $_ -ne $null }
+)
+if ($sPts.Count -eq 0) { Write-Host 'Shell_SecondaryTrayWnd not found; primary-only sampling' }
 
 function Judge([int]$v) { if ($v -lt 128) { 'DARK' } else { 'LIGHT' } }
 
@@ -124,16 +159,17 @@ function Median([int[]]$a) { ($a | Sort-Object)[[int](($a.Count - 1) / 2)] }
 function Sample6([string]$Label) {
     $pv = @(); foreach ($pt in $pPts) { $pv += (Get-Brightness $pt.X $pt.Y) }
     $sv = @(); foreach ($pt in $sPts) { $sv += (Get-Brightness $pt.X $pt.Y) }
-    $pM = Median $pv; $sM = Median $sv
+    $pM = Median $pv; $sM = if ($sv.Count -gt 0) { Median $sv } else { $pM }
     Write-Host ("{0,-40} P=[{1}] med={2,3}({3}) | S=[{4}] med={5,3}({6})" -f `
         $Label, ($pv -join ','), $pM, (Judge $pM), ($sv -join ','), $sM, (Judge $sM))
     return @{ P = $pM; S = $sM }
 }
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $repoRoot "src\ThemeSwitcher\bin\Debug\net8.0-windows\ThemeSwitcher.exe"
+$exe = Join-Path $repoRoot "src\ThemeSwitcher\bin\Debug\net10.0-windows\ThemeSwitcher.exe"
 $personalize = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 function Get-SystemFlag { [int](Get-ItemPropertyValue -Path $personalize -Name SystemUsesLightTheme) }
+function Get-AppsFlag { [int](Get-ItemPropertyValue -Path $personalize -Name AppsUseLightTheme) }
 
 $existing = Get-Process ThemeSwitcher -ErrorAction SilentlyContinue
 if ($existing) { Write-Error 'another ThemeSwitcher instance is running; close it first' }
@@ -187,8 +223,8 @@ try {
         Start-Sleep -Seconds 6  # 等 GUI 实例的完整 SetTheme（含 reapply）彻底结束
         $null = Sample6 'after settle (idle 6s)'
 
-        [Native.Gui]::SendSettingChange($trayH, 'ImmersiveColorSet')
-        [Native.Gui]::SendSettingChange($secH, 'ImmersiveColorSet')
+        if ($trayH -ne [IntPtr]::Zero) { [Native.Gui]::SendSettingChange($trayH, 'ImmersiveColorSet') }
+        if ($secH -ne [IntPtr]::Zero) { [Native.Gui]::SendSettingChange($secH, 'ImmersiveColorSet') }
         Start-Sleep -Milliseconds 2000
         $null = Sample6 'direct WM_SETTINGCHANGE -> both trays'
 
@@ -199,6 +235,40 @@ try {
     else {
         Write-Host "no stuck state observed in $Rounds GUI rounds"
     }
+
+    Write-Host ''
+    Write-Host '=== radio mapping checks (each group must change only its own key) ==='
+    $radioButtons = @([Native.Gui]::EnumChildren($mainHwnd) | Where-Object {
+        $_.Class -like 'WindowsForms10.BUTTON*' -and
+        $_.Text -in @('浅色', '深色') -and
+        $_.ParentText -like '*模式*'
+    })
+    $sysLightRadio = $radioButtons | Where-Object { $_.ParentText -like '*Windows*' -and $_.Text -eq '浅色' } | Select-Object -First 1
+    $sysDarkRadio = $radioButtons | Where-Object { $_.ParentText -like '*Windows*' -and $_.Text -eq '深色' } | Select-Object -First 1
+    $appsLightRadio = $radioButtons | Where-Object { $_.ParentText -like '*应用*' -and $_.Text -eq '浅色' } | Select-Object -First 1
+    $appsDarkRadio = $radioButtons | Where-Object { $_.ParentText -like '*应用*' -and $_.Text -eq '深色' } | Select-Object -First 1
+    if (-not $sysLightRadio -or -not $sysDarkRadio -or -not $appsLightRadio -or -not $appsDarkRadio) {
+        Write-Error 'radio buttons not found'
+    }
+
+    function Test-Radio([IntPtr]$Handle, [string]$Label, [int]$ExpectedSystem, [int]$ExpectedApps) {
+        [Native.Gui]::ClickButton($Handle)
+        Start-Sleep -Milliseconds 1500
+        $sys = Get-SystemFlag
+        $apps = Get-AppsFlag
+        if ($sys -ne $ExpectedSystem -or $apps -ne $ExpectedApps) {
+            Write-Error "radio FAIL $Label (expected System=$ExpectedSystem Apps=$ExpectedApps, got System=$sys Apps=$apps)"
+        }
+        Write-Host "PASS  radio $Label (System=$sys Apps=$apps)"
+    }
+
+    $appsBefore = Get-AppsFlag
+    Test-Radio $sysLightRadio.Hwnd 'Windows 浅色' 1 $appsBefore
+    $appsAfter = Get-AppsFlag
+    Test-Radio $sysDarkRadio.Hwnd 'Windows 深色' 0 $appsAfter
+    $sysBefore = Get-SystemFlag
+    Test-Radio $appsLightRadio.Hwnd '应用 浅色' $sysBefore 1
+    Test-Radio $appsDarkRadio.Hwnd '应用 深色' $sysBefore 0
 }
 finally {
     if ($gui -and -not $gui.HasExited) { Stop-Process -Id $gui.Id -Force }

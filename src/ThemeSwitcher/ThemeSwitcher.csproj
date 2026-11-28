@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -11,7 +11,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <RootNamespace>ThemeSwitcher</RootNamespace>
     <AssemblyName>ThemeSwitcher</AssemblyName>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Product>Windows Theme Switcher</Product>
     <Description>极简的 Windows 11 深色/浅色主题手动切换工具</Description>
   </PropertyGroup>
