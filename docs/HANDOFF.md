@@ -6,7 +6,8 @@
 | 日期 | 2026-10-06 |
 | 状态 | **两个问题均已修复**（分支 `fix/handoff-secondary-taskbar-and-tray-docking`：问题 1 = commit `51d64ac`，问题 2 = commit `182e0bf`；本 commit 归档文档）。**遗留真机人工确认项**见各问题的"验收状态" |
 | 基线代码 | commit `d9214b6`（main，阶段 0–7 全部完成，CI 三门禁全绿，e2e 4/4 PASS） |
-| 环境 | Windows 11（10.0.26300，25H2 内核）、双显示器、.NET 8 Desktop Runtime 已装 |
+| 环境 | Windows 11（10.0.26300，25H2 内核）、双显示器、.NET 8 Desktop Runtime 已装（v1.2 起目标框架 .NET 10） |
+| 后续版本 | **v1.2（2026-11-28）**：目标框架升 .NET 10 LTS；主窗口改为系统原生标准控件；托盘左键改为显示主窗口。下列历史诊断基于 .NET 8 环境，注册表/广播机制未变；问题 1 的 GUI 验证路径请改用主窗口按钮或托盘菜单“切换主题” |
 
 ## 背景
 
@@ -118,7 +119,7 @@ v1.0 已交付：主窗口一键全切 + Windows/应用模式独立开关、托�
 
 ### 验证方法
 
-- 双屏真机：主窗口全切 / 托盘左键全切 / CLI `--toggle` 三条路径 × 深→浅、浅→深双向，逐次检查副屏任务栏
+- 双屏真机：主窗口全切 / 托盘左键全切（v1.2 起改为托盘菜单“切换主题”） / CLI `--toggle` 三条路径 × 深→浅、浅→深双向，逐次检查副屏任务栏
 - 单屏回归：确认 A/B 不引入闪烁、重复刷新或性能回退
 - 已知 Windows 行为：仅**任务栏**滞后，开始菜单/Explorer 窗口不受此 bug 影响，可作检查排除项
 
@@ -194,10 +195,10 @@ Win11 托盘永远位于任务栏右端，"紧靠托盘"≈"任务栏右端 + �
 | --- | --- |
 | src/ThemeSwitcher/ThemeHelper.cs:48 `SetTheme` | 写注册表 + 广播入口（问题 1 改造点） |
 | src/ThemeSwitcher/ThemeHelper.cs:110 `BroadcastSettingChange` | 广播 + 失败重试一次 |
-| src/ThemeSwitcher/MainForm.cs:63 `StartPosition` | 居中改贴靠（问题 2 改造点） |
-| src/ThemeSwitcher/MainForm.cs:127 `ShowAndActivate` | 第二实例激活/托盘"显示主窗口"路径（问题 2 贴靠调用点） |
-| src/ThemeSwitcher/MainForm.cs:164 `RefreshAll` | 广播重入的自刷新（问题 1 方案 A 需确认交互） |
-| src/ThemeSwitcher/TrayController.cs:46 | 托盘左键全切（问题 1 三条验证路径之一） |
+| src/ThemeSwitcher/MainForm.cs `StartPosition` | 居中改贴靠（问题 2 改造点；行号可能漂移） |
+| src/ThemeSwitcher/MainForm.cs `ShowAndActivate` | 第二实例激活/托盘"显示主窗口"路径（问题 2 贴靠调用点；行号可能漂移） |
+| src/ThemeSwitcher/MainForm.cs `RefreshAll` | 广播重入的自刷新（问题 1 方案 A 需确认交互；行号可能漂移） |
+| src/ThemeSwitcher/TrayController.cs:46 | 托盘左键：v1.2 起显示主窗口（历史基线为全切；问题 1 的切换路径改用托盘菜单“切换主题”）；行号可能漂移 |
 | scripts/e2e-verify.ps1 | 端到端回归（改动后必须复跑；副屏视觉需真机人工确认） |
 | docs/SPEC.md | 修复后按需 bump 版本并补变更记录；FR/验收标准相应增补 |
 

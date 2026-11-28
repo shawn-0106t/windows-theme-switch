@@ -4,7 +4,7 @@
 
 ## 项目是什么
 
-极简的 Windows 11 深色/浅色主题手动切换器：C# WinForms / `net8.0-windows`，主窗口一键全切 + Windows 模式/应用模式独立开关 + 托盘常驻。
+极简的 Windows 11 深色/浅色主题手动切换器：C# WinForms / `net10.0-windows`（.NET 10 LTS），系统原生标准控件；主窗口一键全切 + Windows 模式/应用模式独立开关 + 托盘常驻（左键显示主窗口，右键菜单“切换主题”）。
 
 核心机制（全部为 Windows 官方文档化行为）：写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` 下 `SystemUsesLightTheme` / `AppsUseLightTheme` 两个 DWORD，然后 `SendMessageTimeout(HWND_BROADCAST, WM_SETTINGCHANGE, 0, "ImmersiveColorSet")` 广播。
 
@@ -31,10 +31,10 @@
 
 ```bash
 dotnet build                        # 必须零警告
-dotnet test                         # 11+ 单测
+dotnet test                         # 21 单测
 dotnet format --verify-no-changes   # CI 门禁
 pwsh scripts/e2e-verify.ps1         # 端到端（切主题后自动恢复；需先 Debug build）
-cmd //c scripts\\publish.cmd        # 本地构建单文件 exe（bin/Release/net8.0-windows/win-x64/publish/）
+cmd //c 'scripts\publish.cmd'       # 本地构建单文件 exe（bin/Release/net10.0-windows/win-x64/publish/）
 git tag v1.x.x && git push origin v1.x.x   # 正式发布：触发 release workflow（tag 须等于 csproj Version）
 PYTHONUTF8=1 python scripts/make-icon.py   # 修改图标设计后重生成 src/ThemeSwitcher/app.ico
 ```
@@ -48,6 +48,9 @@ PYTHONUTF8=1 python scripts/make-icon.py   # 修改图标设计后重生成 src/
 
 ## 已知坑（改动前先读）
 
+- **UI 约定**：使用系统标准 WinForms 控件与默认渲染，不做自绘皮肤/面板（Quota Tray 自绘方案已放弃）；客户端区固定 `SystemColorMode.Classic`（原生浅色），标题栏继续 DWM 跟随；不要用官方 `SetColorMode(System)` 替代运行中主题跟随（官方限制：Win11 only、不随系统设置变化自动更新）
+- **托盘交互**：左键 = 显示主窗口（v1.2）；全切入口是主窗口按钮与托盘右键菜单“切换主题”，不要再改回左键全切
+- **验证脚本按钮定位**：`verify-gui-path.ps1` / `verify-repair.ps1` 依赖窗口标题“主题切换器”+ 最大宽度的 `WindowsForms10.BUTTON*` 定位全切按钮；实测 WinForms `Button`/`RadioButton` 均为 `BS_OWNERDRAW`，不能按 `BS_*` 样式区分，`GroupBox` 不是 BUTTON 类。新增按钮时保持全切按钮宽度最大，或同步修改脚本选择逻辑
 - **任务栏对第三方主题切换的响应是 Explorer 上游 bug**（HANDOFF 问题 1，2026-10-06 三轮诊断收尾）：影响超出副屏——GUI 常驻会话内主屏任务栏也会滞后一拍；罕见深冻态下连设置页官方路径都无效（仅重启 explorer 恢复）。应用侧已累计证伪十一种 workaround（双写/二次广播/定向补发/后台线程/BeginInvoke/子进程隔离/Shell 启动/窗口激活/启动预热/PostMessage/修复主题对 partial 态无效），**决策为接受现状等待上游修复，不要再为它追加新 workaround**；实验数据与两种坏状态形态全部在 `docs/HANDOFF.md`
 - `HWND_BROADCAST` 会同步回到自己的 `WndProc`：自刷新已 BeginInvoke 化（避免广播内嵌套 UI 工作），无害，不要"优化"它而引入递归/重入死锁
 - 托盘图标句柄来自 `GetHicon`：必须与 `DestroyIcon` 配对释放（`TrayController` 已处理，改动时保持配对）
