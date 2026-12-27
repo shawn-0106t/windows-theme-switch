@@ -44,6 +44,8 @@ PYTHONUTF8=1 python scripts/make-icon.py   # 修改图标设计后重生成 src/
 - 风格以 `.editorconfig` 为准（format 门禁强制；命名规则为 suggestion 级）
 - commit：conventional commits 前缀（feat/fix/test/docs/chore/build）+ 中文描述，一个逻辑单元一个 commit
 - main 已开 branch protection（required check = `build-test`）：改动建议走 PR，CI 在 `windows-latest` 跑三门禁（format / build / test；零外部依赖故无锁文件门禁）
+- workflow 一律在顶层显式声明最小 `permissions`：默认 `contents: read`；仅 `release.yml` 按发版需要声明 `contents: write` / `id-token: write` / `attestations: write`。`gitleaks.yml` 已关闭 PR 评论（`GITLEAKS_ENABLE_COMMENTS: "false"`），若要开启评论须补 `pull-requests: write`（CodeQL `actions/missing-workflow-permissions` 会检查）
+- CodeQL Default setup 已启用（actions / csharp / python）：push/PR 与每周 schedule 自动扫描，`main` 上应保持 0 open 告警；新增告警优先修复，不要随手 dismiss
 - 提交前本地至少跑 `build + test + format`；涉及切换逻辑的改动必须加跑 e2e；副屏任务栏等视觉行为需真机双屏人工确认（e2e 只能断言注册表）
 
 ## 已知坑（改动前先读）

@@ -84,6 +84,8 @@ HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize
 
 GitHub Actions（`.github/workflows/ci.yml`）运行三道门禁：`dotnet format --verify-no-changes`、`dotnet build`（警告视为错误）、`dotnet test`。应用本体零第三方 NuGet 依赖，故无锁文件冻结门禁。
 
+此外，`.github/workflows/gitleaks.yml` 做全历史密钥扫描，仓库启用了 GitHub Code Scanning（CodeQL Default setup：actions / csharp / python）。所有 workflow 均显式声明最小 `GITHUB_TOKEN` 权限（默认仅 `contents: read`，仅发版 workflow 按需追加）。
+
 ## License
 
 [MIT](LICENSE)

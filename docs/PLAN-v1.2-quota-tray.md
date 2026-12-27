@@ -4,6 +4,7 @@
 | 目标版本 | v1.2.0 |
 | 关联文档 | `docs/SPEC.md`、`docs/PLAN.md`、`docs/HANDOFF.md` |
 | 说明 | 一次性执行计划；UI 部分已被 .NET 10 LTS + 原生标准控件方案替代（见 `docs/SPEC.md` v1.5、`docs/PLAN.md` 阶段 8），本文件仅存档 |
+| 事后注记 | 2026-12-27：CodeQL Default setup 已启用（actions / csharp / python，默认查询集，每周 schedule），当前 0 open 告警；下方"CodeQL 不启用"为当时决策记录 |
 
 ---
 

@@ -30,7 +30,10 @@ windows-theme-switch/
 │   ├── publish.cmd            # 一键发布
 │   ├── e2e-verify.ps1         # 端到端验证（真实切换→断言→恢复）
 │   └── make-icon.py           # .ico 生成（一次性，产物入库后脚本保留备追溯）
-└── .github/workflows/ci.yml   # CI 四门禁（阶段 6）
+└── .github/workflows/
+    ├── ci.yml                 # CI 三门禁（阶段 6）
+    ├── gitleaks.yml           # 全历史密钥扫描
+    └── release.yml            # 推 v* tag 发布
 ```
 
 ## 阶段 0：仓库与文档（本次已完成）
@@ -101,7 +104,7 @@ windows-theme-switch/
 2. `scripts/publish.cmd`：`dotnet publish -c Release -r win-x64 --self-contained false /p:PublishSingleFile=true`
 3. `README.md`：截图、用法、两种发布方式（框架依赖/self-contained）、构建指南
 4. `LICENSE`（MIT）
-5. `.github/workflows/ci.yml` 四门禁：`dotnet format --verify-no-changes` / `dotnet build -warnaserror` / `dotnet test` /（零外部依赖，无锁文件门禁，CI 内注明缘由）
+5. `.github/workflows/ci.yml` 三门禁：`dotnet format --verify-no-changes` / `dotnet build -warnaserror` / `dotnet test` /（零外部依赖，无锁文件门禁，CI 内注明缘由）
 6. 远程仓库（若推 GitHub）：branch protection（required = test job）、public 时追加 gitleaks 全历史扫描 job 与 SECURITY.md——届时另行确认
 
 **验收**：发布产物单文件运行正常；CI 本地等效命令全绿。
