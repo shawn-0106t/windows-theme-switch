@@ -2,8 +2,8 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 文档版本 | v1.5 |
-| 日期 | 2026-11-28 |
+| 文档版本 | v1.6 |
+| 日期 | 2026-12-27 |
 | 状态 | 已确认（需求冻结基线） |
 | 适用平台 | Windows 11（Windows 10 1809+ 原理兼容，非测试目标） |
 
@@ -51,7 +51,7 @@ Windows 11 切换深色/浅色主题需要打开 `设置 > 个性化 > 颜色` �
 | --- | --- |
 | NFR-1 | 应用本体（`src/`）零第三方 NuGet 依赖；零 license 合规风险（不复制 AutoDarkMode 等 GPL 项目代码）。单元测试工具链（xunit）仅存在于 `tests/`，不影响发布产物 |
 | NFR-2 | 无需管理员权限（全部操作在 HKCU 下） |
-| NFR-3 | `dotnet build` 零警告（`TreatWarningsAsErrors=true`），CI 四门禁可通过 |
+| NFR-3 | `dotnet build` 零警告（`TreatWarningsAsErrors=true`），CI 三门禁（format / build / test）可通过 |
 | NFR-4 | 冷启动到可操作 < 1 秒（框架依赖发布） |
 | NFR-5 | 单实例进程常驻内存 < 30 MB（Private Bytes 口径；WorkingSet 受共享运行时页影响仅作参考） |
 
@@ -117,6 +117,7 @@ SendMessageTimeout(
 
 ## 8. 变更记录
 
+- v1.6（2026-12-27）：NFR-3 勘误——"CI 四门禁"更正为实际执行的"三门禁"（format / build / test；锁文件冻结门禁因 `src/` 零第三方依赖未启用）；无功能性需求变更
 - v1.5（2026-11-28）：目标框架升级 .NET 10 LTS（`net10.0-windows`）；主窗口改为系统原生 WinForms 标准控件（默认渲染，客户端区保持原生浅色，标题栏 DWM 跟随）；托盘左键改为显示主窗口，托盘侧全切入口改为右键菜单“切换主题”；验收 3/9/10 更新；程序版本 1.2.0
 - v1.4（2026-10-06）：6.1 补 computer-use 真机验证实测边界（CLI 16/16 稳定；GUI 会话副屏自第二次起正常、主屏可能滞后一拍；深冻态官方路径也无效）；决策接受现状等待上游，不再追加 workaround
 - v1.3（2026-10-06）：新增 FR-12 修复主题（托盘菜单 + CLI `--repair`）；FR-4 菜单增补"修复主题"项；FR-10 增补 `--set-sys`/`--set-apps` 单模式参数；6.1 归档上游 bug 深度诊断（GUI 首切触发 partial/冻结、两种坏状态、已证伪假说，详见 HANDOFF）
